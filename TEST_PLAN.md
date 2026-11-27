@@ -17,6 +17,18 @@
 
 ---
 
+## Environment
+
+- **OS:** `Darwin Subodhs-MacBook-Air.local 27.0.0 Darwin Kernel Version 27.0.0: Tue Aug 11 21:02:16 PDT 2026; root:xnu-13432.1.9~1/RELEASE_ARM64_T8112 arm64`
+- **Node version:** `v24.19.0`
+- **npm version:** `11.17.0`
+- **Playwright version:** `Version 1.65.1`
+- **Browser:** Chromium via Playwright
+- **Date:** `2026-11-27`
+- **Commands used:** `npm install`, `npx playwright install chromium`, `npm test`
+
+---
+
 ## 2. Prioritised Risk Table
 
 | Risk | Likelihood | Impact | Priority | Covered By |
@@ -27,6 +39,7 @@
 | Customer input lost after validation error | Medium | Medium | 4 | Automated (`input is preserved after validation error`) |
 | Blank or spaces-only name accepted | Low | Medium | 5 | Automated (`missing name blocks checkout`, `spaces-only name blocks checkout`) + Manual |
 | Invalid quantity (negative or non-numeric) | Low | Medium | 6 | Automated (`typing a negative quantity keeps the total at zero`) + Manual |
+| Remove leaves a wrong total | Low | Medium | 7 | Automated (`remove clears the line and updates the total`) + Manual |
 
 ---
 
@@ -56,6 +69,7 @@ Executed in Chromium against the local `http-server` build (`http://127.0.0.1:30
 - **Expected result:** Quantity stays `0`, line total stays `₹0.00`, and order total stays `₹0.00`.
 - **Actual result:** Typing `"-"` into `"0"` caused `render()` to immediately rewrite the focused input back to `"0"`, so typing `"5"` next produced `"05"` (`5`), setting line total and order total to `₹50.00`.
 - **Evidence:** `evidence/defect-typed-negative-qty.png`
+- **How found:** by typing -5 one key at a time. Playwright's fill() sets the whole value at once and would not expose this. The screenshot shows the pre-fix behaviour; with the fix in place the same steps now give 0, and the regression test covers it.
 - **Fixed:** Updated `render()` in `app.js` to skip rewriting `elements.qty[id].value` while that input is focused (`document.activeElement !== elements.qty[id]`), and added a `change` listener to normalize the displayed value on blur. Verified by regression test `typing a negative quantity keeps the total at zero`.
 
 ---
@@ -76,8 +90,18 @@ Each fault was temporarily injected into `app.js`, verified with `npm test`, and
 
 ## 6. Results Summary
 
-- **Automated Playwright Suite (`tests/checkout.spec.js`):** 8 / 8 passed across 3 consecutive runs (**2.7s**, **2.5s**, **1.8s**), 0 failed, 0 retries (`retries: 0`), 0 flaky.
+- **Automated Playwright Suite (`tests/checkout.spec.js`):** 9 / 9 passed across 3 consecutive runs (**3.3s**, **1.7s**, **1.7s**), 0 failed, 0 retries (`retries: 0`), 0 flaky.
   - Required (3): `successful checkout shows confirmation`, `missing name blocks checkout`, `quantity change updates the exact total`
-  - Bonus (5): `empty cart blocks checkout`, `double click places only one order`, `spaces-only name blocks checkout`, `input is preserved after validation error`, `typing a negative quantity keeps the total at zero`
+  - Bonus (6): `empty cart blocks checkout`, `double click places only one order`, `spaces-only name blocks checkout`, `input is preserved after validation error`, `typing a negative quantity keeps the total at zero`, `remove clears the line and updates the total`
 - **Manual Testing:** 5 / 5 passed after the `DEF-001` fix.
 - **Evidence:** Screenshots and a copy of the Playwright HTML report are stored in `evidence/`.
+
+---
+
+## Known limitations
+
+- Tested in Chromium only.
+- The order reference is a client-side counter that restarts at ORD-1001 on each page load; a real system would generate it on the server.
+- Validation messages stay visible until the next Place Order click, even after the customer fixes the problem.
+- After an order is confirmed the page stays locked; there is no "start a new order" flow (reload to begin again).
+- Cart contents are not saved across page reloads.
