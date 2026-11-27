@@ -114,4 +114,19 @@ test.describe('Mini Checkout', () => {
     ]);
     await expect(checkout.confirmation).toHaveCount(0);
   });
+
+  test('remove clears the line and updates the total', async ({ page }) => {
+    const checkout = new CheckoutPage(page);
+    await checkout.open();
+
+    await checkout.addProduct('A');
+    await checkout.addProduct('B');
+    await expect(checkout.orderTotal).toHaveText('₹35.00');
+
+    await page.getByTestId('remove-A').click();
+
+    await expect(checkout.lineTotal('A')).toHaveText('₹0.00');
+    await expect(checkout.lineTotal('B')).toHaveText('₹25.00');
+    await expect(checkout.orderTotal).toHaveText('₹25.00');
+  });
 });
